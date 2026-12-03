@@ -2,7 +2,9 @@
 
 ## Cel projektu
 
-Zbudujemy aplikację internetową, która zlicza wejścia na stronę i wyświetla aktualny wynik. Flask obsłuży stronę, a Redis przechowa licznik. Obie usługi uruchomimy w GitHub Codespaces za pomocą Docker Compose. Sprawdzimy, czy wynik pozostaje zapisany po usunięciu i ponownym utworzeniu kontenerów z zachowaniem woluminu.
+Zbudowaliśmy aplikację internetową, która zlicza wejścia na stronę i wyświetla aktualny wynik. Flask obsługuje stronę, a Redis przechowuje licznik. Obie usługi uruchamiamy w GitHub Codespaces za pomocą Docker Compose.
+
+Sprawdziliśmy trwałość danych. Redis zwrócił tę samą wartość licznika przed usunięciem kontenerów i po ich ponownym utworzeniu z zachowaniem woluminu.
 
 ## Skład zespołu i podział pracy
 
@@ -16,12 +18,14 @@ Zbudujemy aplikację internetową, która zlicza wejścia na stronę i wyświetl
 flowchart TD
     U["Przeglądarka"] -->|HTTP| A
     subgraph C["GitHub Codespace"]
-        A["Kontener aplikacji Flask"] -->|Odczyt i zwiększenie licznika| R["Kontener Redis"]
+        A["Kontener aplikacji Flask"] -->|Zwiększenie i odczyt licznika| R["Kontener Redis"]
         R --> W[("Wolumin danych Redis")]
     end
 ```
 
 ## Jak uruchomić
+
+### Uruchomienie z kodu w GitHub Codespaces
 
 Otwórz repozytorium w GitHub Codespaces. W terminalu, w katalogu repozytorium, uruchom:
 
@@ -31,11 +35,35 @@ docker compose up -d --build
 
 Polecenie buduje obraz aplikacji z plików repozytorium i uruchamia Flaska oraz Redisa. W zakładce **Ports** przy porcie `8000` kliknij **Open in Browser**. Odświeżenie strony zwiększa licznik o jeden.
 
-Gotowy obraz aplikacji w wersji `1.0.0` można pobrać z publicznego rejestru GHCR:
+### Uruchomienie z publicznego obrazu GHCR
 
-```bash
-docker pull ghcr.io/kacperchrusciel777/licznik-odwiedzin-kc-ks:1.0.0
-```
+Na komputerze z Dockerem możesz uruchomić gotową wersję `1.0.0` bez pobierania repozytorium. Do działania potrzebne są kontenery aplikacji i Redisa.
+
+1. Utwórz sieć i uruchom Redisa z woluminem na dane:
+
+   ```bash
+   docker network create licznik-demo
+   docker run -d --name licznik-demo-redis --network licznik-demo \
+     -v licznik-demo-dane:/data \
+     redis:7.4-alpine redis-server --appendonly yes
+   ```
+
+2. Sprawdź gotowość Redisa. Polecenie powinno zwrócić `PONG`:
+
+   ```bash
+   docker exec licznik-demo-redis redis-cli ping
+   ```
+
+3. Uruchom aplikację. Docker pobierze obraz z publicznego rejestru GHCR, jeśli jeszcze go nie ma na komputerze:
+
+   ```bash
+   docker run -d --name licznik-demo-app --network licznik-demo \
+     -p 8081:8000 \
+     -e REDIS_URL=redis://licznik-demo-redis:6379/0 \
+     ghcr.io/kacperchrusciel777/licznik-odwiedzin-kc-ks:1.0.0
+   ```
+
+4. Otwórz `http://localhost:8081`. W GitHub Codespaces otwórz port `8081` w zakładce **Ports**. Ta kopia aplikacji ma własny licznik zapisany w woluminie `licznik-demo-dane`.
 
 ## Odpowiedniki u dostawców i kosztorys
 
@@ -59,13 +87,15 @@ Kalkulator pokazał 0,88 USD dla dostępnego wariantu 250 000 żądań miesięcz
 
 Szacunek obejmuje obsługę żądań przez Cloud Run i pracę Redisa. Transfer do internetu ustawiono w kalkulatorze na 0 B.
 
-Źródło — [Google Cloud Pricing Calculator](https://cloud.google.com/products/calculator?dl=CjhDaVE1TVdFMlkySXhNeTB3TkRnd0xUUTBOamt0T0dReFl5MDNPV05tT1dZM01qSXlNRE1RQVE9PRAhGiQ2ODg2RTA3Qi0zQzZELTRDRDctQkU4OC1GNDYzRTY0MEJFMEM).
+Źródło — [wycena w Google Cloud Pricing Calculator](https://cloud.google.com/products/calculator?dl=CjhDaVE1TVdFMlkySXhNeTB3TkRnd0xUUTBOamt0T0dReFl5MDNPV05tT1dZM01qSXlNRE1RQVE9PRAhGiQ2ODg2RTA3Qi0zQzZELTRDRDctQkU4OC1GNDYzRTY0MEJFMEM).
 
 ## Bezpieczeństwo
 
-Aplikacja pobiera adres Redisa ze zmiennej środowiskowej `REDIS_URL`. Redis jest dostępny dla aplikacji w wewnętrznej sieci Docker Compose. Port `8000` w Codespace ma widoczność **Private**. Workflow publikujący obraz korzysta z tokenu udostępnianego przez GitHub Actions na czas uruchomienia.
+Aplikacja pobiera adres Redisa ze zmiennej środowiskowej `REDIS_URL`. Redis jest dostępny dla aplikacji w wewnętrznej sieci Dockera. W Codespaces ustaw widoczność przekierowanego portu aplikacji na **Private**. Workflow publikujący obraz korzysta z tokenu udostępnianego przez GitHub Actions na czas uruchomienia.
 
 ## Sprzątanie zasobów
+
+### Po uruchomieniu przez Docker Compose
 
 Aby usunąć kontenery i zachować wynik licznika w woluminie:
 
@@ -79,4 +109,16 @@ Aby usunąć także wolumin i wyzerować licznik przy następnym uruchomieniu:
 docker compose down -v
 ```
 
-Po zakończeniu pracy zatrzymaj Codespace przez **Stop codespace**.
+### Po uruchomieniu publicznego obrazu przez `docker run`
+
+Aby zatrzymać i usunąć kontenery oraz sieć:
+
+```bash
+docker stop licznik-demo-app licznik-demo-redis
+docker rm licznik-demo-app licznik-demo-redis
+docker network rm licznik-demo
+```
+
+Wynik pozostanie w woluminie `licznik-demo-dane`. Aby usunąć dane tej kopii, wykonaj `docker volume rm licznik-demo-dane`.
+
+Jeśli pracujesz w GitHub Codespaces, na koniec wybierz **Stop codespace**.
