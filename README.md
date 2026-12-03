@@ -61,17 +61,6 @@ Szacunek obejmuje obsługę żądań przez Cloud Run i pracę Redisa. Transfer d
 
 Źródło — [Google Cloud Pricing Calculator](https://cloud.google.com/products/calculator?dl=CjhDaVE1TVdFMlkySXhNeTB3TkRnd0xUUTBOamt0T0dReFl5MDNPV05tT1dZM01qSXlNRE1RQVE9PRAhGiQ2ODg2RTA3Qi0zQzZELTRDRDctQkU4OC1GNDYzRTY0MEJFMEM).
 
-### Koszt uruchomienia w Google Cloud
-
-Przyjęto region Iowa (`us-central1`), 30 dni pracy i 10 000 żądań dziennie, czyli 300 000 żądań miesięcznie.
-
-- **Cloud Run** — rozliczanie za żądania, 1 vCPU, 512 MiB RAM, 0 minimalnych instancji i założony czas obsługi 100 ms na żądanie. Przy obsłudze jednego żądania naraz daje to około 30 000 vCPU-s i 15 000 GiB-s. Przy dostępnym bezpłatnym limicie szacowany koszt obliczeń i żądań wynosi **0 USD**.
-- **Memorystore for Redis** — instancja Standard Tier z 1 GiB pamięci, działająca całodobowo. Koszt to `1 GiB × 720 h × 0,064 USD/(GiB·h) = 46,08 USD`.
-
-**Łączny szacunek za Cloud Run i Redis wynosi 46,08 USD za 30 dni.** Transfer danych, przechowywanie obrazu i ewentualne podatki są rozliczane osobno.
-
-Źródła — [cennik Cloud Run](https://cloud.google.com/run/pricing), [cennik Memorystore](https://cloud.google.com/memorystore/docs/redis/pricing).
-
 ## Bezpieczeństwo
 
 Aplikacja pobiera adres Redisa ze zmiennej środowiskowej `REDIS_URL`. Redis jest dostępny dla aplikacji w wewnętrznej sieci Docker Compose. Port `8000` w Codespace ma widoczność **Private**. Workflow publikujący obraz korzysta z tokenu udostępnianego przez GitHub Actions na czas uruchomienia.
