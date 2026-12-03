@@ -1,0 +1,29 @@
+name: Publikacja obrazu w GHCR
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/kacperchrusciel777/licznik-odwiedzin-kc-ks:1.0.0
+    steps:
+      - name: Pobranie kodu
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Logowanie do GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Budowa i publikacja obrazu
+        run: |
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
